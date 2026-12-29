@@ -1,0 +1,6 @@
+{
+  "name": "SEC Monitor",
+  "description": "Nathan Terminal SEC Form 4 insider filings monitor with AI analysis",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
