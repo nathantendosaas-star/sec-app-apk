@@ -115,7 +115,8 @@ data class FilingItem(
     val hasQualifyingPurchase: Boolean,
     val hasAnyPurchaseCodeP: Boolean,
     val headlineTransaction: ClassifiedTransaction?,
-    val totalEstimatedPurchaseUsd: Double?
+    val totalEstimatedPurchaseUsd: Double?,
+    val footnotesText: String? = null
 )
 
 data class InsiderPersonSummary(
@@ -384,7 +385,8 @@ object FilingDomainMapper {
             hasQualifyingPurchase = hasQualifyingPurchase,
             hasAnyPurchaseCodeP = hasAnyPurchaseP,
             headlineTransaction = headlineTransaction,
-            totalEstimatedPurchaseUsd = totalPurchaseUsd
+            totalEstimatedPurchaseUsd = totalPurchaseUsd,
+            footnotesText = f.footnotesText
         )
     }
 

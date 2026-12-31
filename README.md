@@ -38,3 +38,16 @@ Build the debug APK:
 ```bash
 ./gradlew :app:assembleDebug
 ```
+
+
+## SEC Intelligence Assistant
+
+The AI tab adds separate persistent conversations, user-managed local memory, and a daily report inbox. Assistant threads, messages, saved memory and downloaded reports live in a separate app-private Room database (`sec_assistant_private.db`), so clearing the SEC filing cache does not erase chat history.
+
+The app sends recent conversation turns and locally cached filing facts to the Cloudflare Worker. The Gemini key stays server-side. A personal device token is entered once and encrypted with Android Keystore; it is not stored in source code or BuildConfig.
+
+The app checks for daily reports on launch, when the AI tab opens, and during network-constrained WorkManager refresh. Android background execution is best-effort; the 07:30 Kampala schedule belongs to Cloudflare Cron.
+
+**Backend deployment is still required:** implement the authenticated `POST /gemini/chat` and `GET /reports/sync?since=<epoch-ms>` routes, Cloudflare D1 report storage, the `30 4 * * *` UTC cron, and filing footnote extraction in the existing SEC Worker. Configure Worker secrets `GEMINI_API_KEY` and `SEC_APP_DEVICE_TOKEN`. See [the complete Worker API contract](docs/assistant-cloudflare-api-contract.md).
+
+The feature branch is intentionally separate from `main` until a Gradle build and app smoke test can be run.

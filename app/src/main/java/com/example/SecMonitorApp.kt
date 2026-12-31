@@ -3,8 +3,11 @@ package com.example
 import android.app.Application
 import android.content.Context
 import com.example.data.local.SecMonitorDatabase
+import com.example.data.local.AssistantDatabase
+import com.example.data.local.DeviceAuthStore
+import com.example.data.local.DailyReportEntity
 import com.example.data.remote.NetworkClient
-import com.example.data.repository.PlaceholderAiAnalysisRepository
+import com.example.data.repository.GeminiAiAnalysisRepository
 import com.example.data.repository.SecMonitorRepository
 import com.example.domain.repository.AiAnalysisRepository
 import com.example.notifications.FilingNotificationManager
@@ -21,6 +24,30 @@ class AppContainer(context: Context) {
 
     val database: SecMonitorDatabase by lazy {
         SecMonitorDatabase.getInstance(appContext)
+    }
+
+    val assistantDatabase: AssistantDatabase by lazy { AssistantDatabase.getInstance(appContext) }
+    val deviceAuthStore: DeviceAuthStore by lazy { DeviceAuthStore(appContext) }
+
+    suspend fun syncDailyReports() {
+        val dao = assistantDatabase.assistantDao()
+        val token = deviceAuthStore.getToken() ?: return
+        val since = dao.latestReportTimestamp() ?: 0L
+        val response = apiService.getDailyReports("Bearer $token", since)
+        val reports = response.reports.orEmpty().mapNotNull { dto ->
+            val id = dto.id?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
+            val date = dto.reportDate?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
+            val markdown = dto.markdown?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
+            DailyReportEntity(
+                id = id,
+                reportDate = date,
+                generatedAtEpochMs = dto.generatedAtEpochMs ?: 0L,
+                filingCount = dto.filingCount ?: 0,
+                markdown = markdown,
+                accessionNumbers = dto.accessionNumbers.orEmpty().joinToString(",")
+            )
+        }
+        if (reports.isNotEmpty()) dao.insertReports(reports)
     }
 
     val preferencesRepository: MonitorPreferencesRepository by lazy {
@@ -45,7 +72,7 @@ class AppContainer(context: Context) {
     }
 
     val aiAnalysisRepository: AiAnalysisRepository by lazy {
-        PlaceholderAiAnalysisRepository()
+        GeminiAiAnalysisRepository(apiService, deviceAuthStore)
     }
 }
 
@@ -67,6 +94,7 @@ class SecMonitorApp : Application() {
                     context = this@SecMonitorApp,
                     intervalMinutes = prefs.selectedRefreshIntervalMinutes
                 )
+                runCatching { container.syncDailyReports() }
             } catch (ce: kotlinx.coroutines.CancellationException) {
                 throw ce
             } catch (e: Exception) {

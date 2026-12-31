@@ -11,8 +11,11 @@ import okhttp3.logging.HttpLoggingInterceptor
 import retrofit2.Retrofit
 import retrofit2.converter.moshi.MoshiConverterFactory
 import retrofit2.http.GET
+import retrofit2.http.POST
+import retrofit2.http.Body
 import retrofit2.http.Path
 import retrofit2.http.Query
+import retrofit2.http.Header
 import java.io.IOException
 import java.util.concurrent.TimeUnit
 
@@ -27,6 +30,12 @@ interface SecMonitorApiService {
     suspend fun getAllFilings(
         @Query("days") days: Int
     ): FilingsResponse
+
+    @POST("gemini/chat")
+    suspend fun sendAssistantChat(@Header("Authorization") authorization: String, @Body request: AssistantChatRequest): AssistantChatResponse
+
+    @GET("reports/sync")
+    suspend fun getDailyReports(@Header("Authorization") authorization: String, @Query("since") sinceEpochMs: Long): DailyReportsResponse
 
     @GET("filings/{ticker}")
     suspend fun getCompanyFilings(

@@ -299,6 +299,7 @@ class SecMonitorRepository(
                     parseStatus = parseStatus,
                     parseIssueMessage = issueMsg,
                     rawSummaryJson = null,
+                    footnotesText = dto.footnotes.orEmpty().filter { it.isNotBlank() }.joinToString("\\n").ifBlank { null },
                     firstSeenAtEpochMs = nowMs,
                     lastUpdatedAtEpochMs = nowMs
                 )

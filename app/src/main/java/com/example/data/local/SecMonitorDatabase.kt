@@ -15,7 +15,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         CompanyConfigEntity::class,
         ParseIssueEntity::class
     ],
-    version = 1,
+    version = 2,
     exportSchema = false
 )
 abstract class SecMonitorDatabase : RoomDatabase() {
@@ -27,7 +27,7 @@ abstract class SecMonitorDatabase : RoomDatabase() {
         // Explicit migration placeholder for future schema updates to preserve user history
         val MIGRATION_1_2 = object : Migration(1, 2) {
             override fun migrate(db: SupportSQLiteDatabase) {
-                // Future schema migrations go here without destructive fallback
+                db.execSQL("ALTER TABLE filings ADD COLUMN footnotesText TEXT")
             }
         }
 

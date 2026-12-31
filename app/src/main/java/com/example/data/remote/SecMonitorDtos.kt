@@ -81,6 +81,7 @@ data class FilingDto(
     val filingUrl: String? = null,
     val sourceUrl: String? = null,
     val transactions: List<TransactionDto>? = null,
+    val footnotes: List<String>? = null,
     val parseStatus: String? = null,
     val parseIssue: String? = null,
     val error: String? = null,

@@ -33,6 +33,7 @@ data class FilingEntity(
     val parseStatus: String,
     val parseIssueMessage: String?,
     val rawSummaryJson: String?,
+    val footnotesText: String? = null,
     val firstSeenAtEpochMs: Long,
     val lastUpdatedAtEpochMs: Long
 )

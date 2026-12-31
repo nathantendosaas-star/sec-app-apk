@@ -22,8 +22,14 @@ class RefreshWorker(
     override suspend fun doWork(): Result {
         val app = applicationContext as? SecMonitorApp ?: return Result.failure()
         return when (val outcome = app.container.repository.refreshAll()) {
-            is RefreshOutcome.Success -> Result.success()
-            is RefreshOutcome.MonitoringPaused -> Result.success()
+            is RefreshOutcome.Success -> {
+                runCatching { app.container.syncDailyReports() }
+                Result.success()
+            }
+            is RefreshOutcome.MonitoringPaused -> {
+                runCatching { app.container.syncDailyReports() }
+                Result.success()
+            }
             is RefreshOutcome.Error -> {
                 Log.w(TAG, "Background refresh transient failure: ${outcome.message}")
                 Result.retry()

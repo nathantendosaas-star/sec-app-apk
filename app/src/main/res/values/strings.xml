@@ -14,4 +14,5 @@
     <string name="action_view_filing">View filing</string>
     <string name="action_analyze_ai">Analyze filing</string>
     <string name="role_not_specified">Role not specified in filing</string>
+    <string name="nav_assistant">AI</string>
 </resources>

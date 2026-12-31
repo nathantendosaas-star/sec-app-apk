@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Dashboard
+import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.Group
 import androidx.compose.material.icons.filled.Settings
@@ -70,6 +71,7 @@ import com.example.ui.screens.InsidersScreen
 import com.example.ui.screens.OverviewScreen
 import com.example.ui.screens.PersonDetailScreen
 import com.example.ui.screens.SettingsScreen
+import com.example.ui.screens.AssistantScreen
 import com.example.ui.theme.PurchaseEmeraldMuted
 import com.example.ui.theme.PurchaseEmeraldText
 import com.example.ui.theme.SecMonitorTheme
@@ -83,6 +85,7 @@ object Routes {
     const val INSIDERS = "insiders"
     const val FILINGS = "filings"
     const val SETTINGS = "settings"
+    const val ASSISTANT = "assistant"
     const val FILING_DETAIL = "filing_detail/{accessionNumber}"
     const val PERSON_DETAIL = "person_detail/{personKey}"
 
@@ -129,6 +132,13 @@ private val TopLevelTabs = listOf(
         selectedIcon = Icons.Filled.Settings,
         unselectedIcon = Icons.Outlined.Settings,
         testTag = "nav_settings"
+    ),
+    NavTab(
+        route = Routes.ASSISTANT,
+        labelRes = R.string.nav_assistant,
+        selectedIcon = Icons.Filled.AutoAwesome,
+        unselectedIcon = Icons.Filled.AutoAwesome,
+        testTag = "nav_assistant"
     )
 )
 
@@ -353,6 +363,9 @@ fun SecMonitorRoot(
                                 navController.navigate(Routes.filingDetail(accession))
                             }
                         )
+                    }
+                    composable(Routes.ASSISTANT) {
+                        AssistantScreen()
                     }
                     composable(Routes.SETTINGS) {
                         SettingsScreen(
