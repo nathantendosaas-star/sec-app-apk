@@ -202,7 +202,14 @@ fun AssistantScreen() {
             )
             dao.updateThread(threadId, thread?.title ?: text.take(42), System.currentTimeMillis())
         } catch (e: Exception) {
-            status = "Assistant unavailable: ${e.localizedMessage ?: "check the Cloudflare Gemini endpoint"}"
+            val serverDetail = (e as? retrofit2.HttpException)
+                ?.response()?.errorBody()?.string()
+                ?.let { body ->
+                    runCatching {
+                        org.json.JSONObject(body).optString("error").takeIf { detail -> detail.isNotBlank() }
+                    }.getOrNull()
+                }
+            status = "Assistant unavailable: ${serverDetail ?: e.localizedMessage ?: "check the Cloudflare Gemini endpoint"}"
             selectedThreadId?.let { id ->
                 dao.saveMessage(
                     AssistantMessageEntity(

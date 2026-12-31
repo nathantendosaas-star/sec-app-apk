@@ -39,7 +39,7 @@ class SecMonitorRepository(
 
     companion object {
         private const val TAG = "SecMonitorRepository"
-        private const val SUPPORTED_API_VERSION = 2
+        private const val SUPPORTED_API_VERSION = 4
     }
 
     val preferencesFlow: Flow<MonitorPreferences> = preferencesRepository.preferencesFlow
