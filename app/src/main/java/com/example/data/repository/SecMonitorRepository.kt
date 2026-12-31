@@ -68,6 +68,7 @@ class SecMonitorRepository(
             val health = apiService.getHealth()
             if (health.ok == true) {
                 preferencesRepository.recordHealthResult(ok = true, checkedAtMs = now)
+                preferencesRepository.clearApiVersionWarningIfSupported(health.version, SUPPORTED_API_VERSION)
                 Result.success(health)
             } else {
                 val msg = "Backend health check reported ok=false"
@@ -108,6 +109,7 @@ class SecMonitorRepository(
             return@withLock RefreshOutcome.Error("Connection issue", msg)
         }
         preferencesRepository.recordHealthResult(ok = true, checkedAtMs = startedAtMs)
+        preferencesRepository.clearApiVersionWarningIfSupported(healthResult.version, SUPPORTED_API_VERSION)
 
         // Step 4-6: /config
         preferencesRepository.updateStatusLabel("Checking configuration")

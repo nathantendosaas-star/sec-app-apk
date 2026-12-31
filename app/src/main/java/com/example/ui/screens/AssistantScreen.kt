@@ -66,6 +66,9 @@ import com.example.ui.theme.TextPrimary
 import com.example.ui.theme.TextSecondary
 import kotlinx.coroutines.launch
 import java.util.UUID
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 private enum class AssistantSection { CHATS, PROMPTS, REPORTS }
 private data class AssistantPrompt(val title: String, val category: String, val description: String, val prompt: String)
@@ -177,6 +180,14 @@ fun AssistantScreen() {
                         append("acquired/disposed ${tx.acquiredDisposed ?: "not disclosed"}, ownership ${tx.ownershipNature ?: "not disclosed"}. ")
                     }
                 }
+                val asOfDate = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
+                append("\n\nAS-OF DATE: $asOfDate. RECENCY AND ATTENTION RULES:")
+                append("\n1. Start with a concise **ACTION REQUIRED / RECENT WATCHLIST** section. Rank genuinely relevant filings newest first using filing date and transaction date. Treat the last 7 days as very recent and days 8-14 as recent; older events are context only. The supplied local filing cache is the evidence boundary.")
+                append("\n2. Give highest attention to verified open-market purchases with transaction code P, especially disclosed values of at least $100,000, CEO/CFO/chair/president or other senior officers, multiple independent insiders buying the same issuer within a short window, and meaningful direct ownership. Explain the evidence behind each priority.")
+                append("\n3. Distinguish code P purchases from S sales, G gifts, A awards, M option exercises, F tax withholding, D issuer dispositions/transfers and J other transactions. Never label non-P codes as open-market buys.")
+                append("\n4. Flag recent Rule 10b5-1 plan disclosures and explain that planned transactions may be less informative about a new discretionary view. Do not treat a sale alone as bearish or infer motive.")
+                append("\n5. Use explicit attention labels such as HIGH PRIORITY, WATCH and INFORMATIONAL only when supported. For each watchlist item, state why it needs follow-up and what specific next filing, ownership change or disclosure would be worth checking. If no recent high-priority event exists in the supplied filings, say so clearly. Never invent newer filings or claim live coverage beyond the supplied cache.")
+                append("\n6. Format answers in Markdown: clear headings, bold key names/tickers/values, concise bullets, and inline code for SEC transaction codes. Include filing dates, accession numbers and SEC source URLs for highlighted events.")
                 append("\nImportant: do not infer footnotes that are not present in this data. State when footnotes or fields are unavailable and link the original SEC filing.")
             }
             val memory = dao.getSavedMemory().joinToString("\n") { "${it.label}: ${it.content}" }
@@ -275,7 +286,7 @@ fun AssistantScreen() {
                                 Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                     Text(report.reportDate, color = TextPrimary, fontWeight = FontWeight.SemiBold)
                                     Text("${report.filingCount} new filing(s)", color = TextSecondary, style = MaterialTheme.typography.bodySmall)
-                                    Text(report.markdown, color = TextSecondary, style = MaterialTheme.typography.bodyMedium)
+                                    MarkdownText(report.markdown, color = TextSecondary, style = MaterialTheme.typography.bodyMedium)
                                     Text("Generated ${TerminalFormatters.formatEpochMsLocal(report.generatedAtEpochMs)}", color = TextMuted, style = MaterialTheme.typography.labelSmall)
                                 }
                             }
@@ -373,7 +384,7 @@ fun AssistantScreen() {
                                     Text(if (isUser) "YOU" else if (message.role == "assistant") "GEMINI" else "NOTICE",
                                         color = TextMuted, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
                                     Spacer(Modifier.height(5.dp))
-                                    Text(message.content, color = TextPrimary, style = MaterialTheme.typography.bodyMedium)
+                                    MarkdownText(message.content, color = TextPrimary, style = MaterialTheme.typography.bodyMedium)
                                 }
                             }
                         }

@@ -139,6 +139,12 @@ class MonitorPreferencesRepository(private val context: Context) {
         }
     }
 
+    suspend fun clearApiVersionWarningIfSupported(apiVersion: Int?, supportedVersion: Int) {
+        if (apiVersion != null && apiVersion <= supportedVersion) {
+            context.monitorDataStore.edit { it.remove(Keys.API_VERSION_WARNING) }
+        }
+    }
+
     suspend fun recordRemoteConfigState(
         monitoringEnabled: Boolean,
         updatedAt: String?,

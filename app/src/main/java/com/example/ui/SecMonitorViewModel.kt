@@ -179,7 +179,8 @@ class SecMonitorViewModel(
     init {
         viewModelScope.launch {
             val prefs = preferencesRepository.preferencesFlow.first()
-            if (prefs.lastSuccessfulRefreshMs == null) {
+            if (prefs.lastSuccessfulRefreshMs == null || !prefs.apiVersionWarning.isNullOrBlank()) {
+                // Recheck the live backend when an older build left a compatibility notice cached.
                 refreshNow()
             }
         }
