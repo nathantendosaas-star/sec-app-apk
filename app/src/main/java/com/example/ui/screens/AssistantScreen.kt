@@ -67,7 +67,16 @@ import com.example.ui.theme.TextSecondary
 import kotlinx.coroutines.launch
 import java.util.UUID
 
-private enum class AssistantSection { CHATS, REPORTS }
+private enum class AssistantSection { CHATS, PROMPTS, REPORTS }
+private data class AssistantPrompt(val title: String, val category: String, val description: String, val prompt: String)
+private val assistantPrompts = listOf(
+ AssistantPrompt("Daily insider briefing","DAILY","Summarise the latest monitored insider activity across every company.","Prepare a concise daily insider briefing across every monitored company in my locally available SEC filing context. Group by company and reporting owner. Separate open-market purchases from sales, gifts, awards, option exercises and withholding. Highlight only supported clusters, seniority and Rule 10b5-1 disclosures. Cite accession numbers and filing URLs, and list missing data."),
+ AssistantPrompt("Who is buying by company?","COMPANY","Identify reporting insiders and their disclosed roles, company by company.","For each monitored company, identify every reporting owner in the supplied filings, their disclosed title and relationship flags, transaction dates, codes, share counts, prices and estimated values. Separate direct from indirect ownership. Do not infer an executive title or call awards/options open-market purchases."),
+ AssistantPrompt("Open-market purchase screen","TRANSACTIONS","Focus on genuine Form 4 transaction code P purchases.","Screen the supplied filings for transaction code P only. Group by company and insider. Calculate disclosed transaction values where possible, distinguish direct and indirect ownership, and explain whether multiple insiders or senior officers bought within a similar period. Explicitly exclude gifts, awards, option exercises and tax withholding."),
+ AssistantPrompt("Insider selling review","TRANSACTIONS","Review sales and dispositions without assuming bearish intent.","Review all transaction code S and D activity in the supplied filings. Group by company and reporting owner, show disclosed values and dates, identify any relevant footnotes or 10b5-1 flags, and explain limitations. Do not infer motive or treat a sale alone as a bearish signal."),
+ AssistantPrompt("Executive seniority map","PEOPLE","Rank disclosed reporting owners by the role information actually filed.","Build a company-by-company map of reporting owners and their disclosed positions or relationship flags. Distinguish CEO, CFO, chair, president, other officers, directors and 10% owners only where the filing supports it. Mark missing or ambiguous roles as undisclosed."),
+ AssistantPrompt("Filing deep dive","FILING","Explain one filing, its transactions, footnotes and plan disclosures.","Deeply analyse the filing or filings I identify. Explain the reporting owner, role, transaction mechanics, security, shares, price, value, ownership nature, footnotes and Rule 10b5-1 disclosure. Link the SEC source and accession number. State clearly what the filing does not tell us.")
+)
 
 @Composable
 fun AssistantScreen() {
@@ -88,8 +97,6 @@ fun AssistantScreen() {
     var isSending by remember { mutableStateOf(false) }
     var isSyncingReports by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf<String?>(null) }
-    var deviceToken by remember { mutableStateOf(container.deviceAuthStore.getToken().orEmpty()) }
-    var tokenDraft by remember { mutableStateOf(deviceToken) }
     var showMemoryDialog by remember { mutableStateOf(false) }
     var memoryLabel by remember { mutableStateOf("") }
     var memoryContent by remember { mutableStateOf("") }
@@ -105,9 +112,8 @@ fun AssistantScreen() {
         if (isSyncingReports) return
         isSyncingReports = true
         try {
-            val token = container.deviceAuthStore.getToken() ?: return
             val since = dao.latestReportTimestamp() ?: 0L
-            val response = container.apiService.getDailyReports("Bearer $token", since)
+            val response = container.apiService.getDailyReports(since)
             val entities = response.reports.orEmpty().mapNotNull { dto ->
                 dto.toEntity()
             }
@@ -154,7 +160,7 @@ fun AssistantScreen() {
             )
             val filingContext = buildString {
                 append("SEC Form 4/Form 4/A monitored filing facts. Treat these as source facts, not trading advice. ")
-                filings.take(30).forEach { item ->
+                filings.forEach { item ->
                     val f = item.filing
                     append("\nFiling ${f.ticker} ${f.form}, accession ${f.accessionNumber}, filed ${f.filingDate}; ")
                     append("reporting owner ${f.ownerName}; title ${f.officerTitle ?: "not disclosed"}; ")
@@ -174,10 +180,7 @@ fun AssistantScreen() {
                 append("\nImportant: do not infer footnotes that are not present in this data. State when footnotes or fields are unavailable and link the original SEC filing.")
             }
             val memory = dao.getSavedMemory().joinToString("\n") { "${it.label}: ${it.content}" }
-            val token = container.deviceAuthStore.getToken()
-                ?: throw IllegalStateException("Connect your personal assistant token first.")
             val response = container.apiService.sendAssistantChat(
-                authorization = "Bearer $token",
                 request = AssistantChatRequest(
                     conversationId = threadId,
                     message = text,
@@ -221,20 +224,6 @@ fun AssistantScreen() {
             modifier = Modifier.fillMaxSize().padding(padding).padding(horizontal = 16.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            if (deviceToken.isBlank()) {
-                Text("Connect your private assistant", color = TextPrimary, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                Text("Paste the personal device token configured as SEC_APP_DEVICE_TOKEN in your Cloudflare Worker. It is encrypted with Android Keystore and is never built into the APK.", color = TextSecondary)
-                OutlinedTextField(value = tokenDraft, onValueChange = { tokenDraft = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Personal device token") }, singleLine = true)
-                Button(onClick = {
-                    if (tokenDraft.isNotBlank()) {
-                        container.deviceAuthStore.setToken(tokenDraft)
-                        deviceToken = tokenDraft.trim()
-                        status = "Device connected. Checking for daily reports…"
-                        scope.launch { syncReports() }
-                    }
-                }, enabled = tokenDraft.isNotBlank()) { Text("Connect assistant") }
-                Text("This token is separate from your Gemini API key. Never paste your Gemini API key here.", color = TextMuted, style = MaterialTheme.typography.bodySmall)
-            } else {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Icon(Icons.Default.AutoAwesome, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                 Column(modifier = Modifier.weight(1f)) {
@@ -248,12 +237,12 @@ fun AssistantScreen() {
                 }
             }
             SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-                listOf(AssistantSection.CHATS, AssistantSection.REPORTS).forEachIndexed { index, item ->
+                listOf(AssistantSection.CHATS, AssistantSection.PROMPTS, AssistantSection.REPORTS).forEachIndexed { index, item ->
                     SegmentedButton(
                         selected = section == item,
                         onClick = { section = item; selectedThreadId = null },
-                        shape = SegmentedButtonDefaults.itemShape(index, 2)
-                    ) { Text(if (item == AssistantSection.CHATS) "Conversations" else "Daily reports") }
+                        shape = SegmentedButtonDefaults.itemShape(index, 3)
+                    ) { Text(when (item) { AssistantSection.CHATS -> "Chats"; AssistantSection.PROMPTS -> "Prompts"; AssistantSection.REPORTS -> "Reports" }) }
                 }
             }
             status?.let {
@@ -282,6 +271,31 @@ fun AssistantScreen() {
                                     Text(report.markdown, color = TextSecondary, style = MaterialTheme.typography.bodyMedium)
                                     Text("Generated ${TerminalFormatters.formatEpochMsLocal(report.generatedAtEpochMs)}", color = TextMuted, style = MaterialTheme.typography.labelSmall)
                                 }
+                            }
+                        }
+                    }
+                }
+            } else if (section == AssistantSection.PROMPTS) {
+                Text("Prompt library", color = TextPrimary, fontWeight = FontWeight.SemiBold)
+                Text("Each prompt opens a separate conversation with a fresh context. The library is bundled locally and works offline.", color = TextMuted, style = MaterialTheme.typography.bodySmall)
+                LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    items(assistantPrompts, key = { it.title }) { prompt ->
+                        Card(
+                            modifier = Modifier.fillMaxWidth().clickable {
+                                scope.launch {
+                                    createThread(prompt.title)
+                                    draft = prompt.prompt
+                                    section = AssistantSection.CHATS
+                                }
+                            },
+                            colors = CardDefaults.cardColors(containerColor = TerminalSurface),
+                            border = androidx.compose.foundation.BorderStroke(1.dp, TerminalBorder)
+                        ) {
+                            Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                                Text(prompt.category, color = TextMuted, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+                                Text(prompt.title, color = TextPrimary, fontWeight = FontWeight.SemiBold)
+                                Text(prompt.description, color = TextSecondary, style = MaterialTheme.typography.bodySmall)
+                                Text("Start fresh chat", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelMedium)
                             }
                         }
                     }
@@ -377,7 +391,6 @@ fun AssistantScreen() {
                         Text("Send")
                     }
                 }
-            }
             }
         }
     }

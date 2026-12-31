@@ -44,10 +44,10 @@ Build the debug APK:
 
 The AI tab adds separate persistent conversations, user-managed local memory, and a daily report inbox. Assistant threads, messages, saved memory and downloaded reports live in a separate app-private Room database (`sec_assistant_private.db`), so clearing the SEC filing cache does not erase chat history.
 
-The app sends recent conversation turns and locally cached filing facts to the Cloudflare Worker. The Gemini key stays server-side. A personal device token is entered once and encrypted with Android Keystore; it is not stored in source code or BuildConfig.
+The app sends the active conversation's recent turns and all locally cached filing facts to the configured Cloudflare Worker URL. The Gemini API key stays exclusively in Cloudflare Worker Secrets. No Gemini key or app/device token is entered or stored on the Android device.
 
 The app checks for daily reports on launch, when the AI tab opens, and during network-constrained WorkManager refresh. Android background execution is best-effort; the 07:30 Kampala schedule belongs to Cloudflare Cron.
 
-**Backend deployment is still required:** implement the authenticated `POST /gemini/chat` and `GET /reports/sync?since=<epoch-ms>` routes, Cloudflare D1 report storage, the `30 4 * * *` UTC cron, and filing footnote extraction in the existing SEC Worker. Configure Worker secrets `GEMINI_API_KEY` and `SEC_APP_DEVICE_TOKEN`. See [the complete Worker API contract](docs/assistant-cloudflare-api-contract.md).
+The production Worker now implements `POST /gemini/chat` and `GET /reports/sync?since=<epoch-ms>`. Cloudflare Cron runs the report at `30 4 * * *` UTC (07:30 Kampala); report JSON is stored in the existing KV namespace, so no D1 database or database URL is needed. The Worker secret `GEMINI_API_KEY` is configured server-side. The app does not require a token. See [the Worker API contract](docs/assistant-cloudflare-api-contract.md).
 
-The feature branch is intentionally separate from `main` until a Gradle build and app smoke test can be run.
+The AI area includes an offline prompt library. Each prompt starts a separate local thread with fresh conversation context. Chats, messages, memory and downloaded reports are stored in the app-private Room database and remain readable offline. The prompt library is bundled in the APK and available offline.

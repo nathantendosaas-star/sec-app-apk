@@ -4,7 +4,6 @@ import android.app.Application
 import android.content.Context
 import com.example.data.local.SecMonitorDatabase
 import com.example.data.local.AssistantDatabase
-import com.example.data.local.DeviceAuthStore
 import com.example.data.local.DailyReportEntity
 import com.example.data.remote.NetworkClient
 import com.example.data.repository.GeminiAiAnalysisRepository
@@ -27,13 +26,11 @@ class AppContainer(context: Context) {
     }
 
     val assistantDatabase: AssistantDatabase by lazy { AssistantDatabase.getInstance(appContext) }
-    val deviceAuthStore: DeviceAuthStore by lazy { DeviceAuthStore(appContext) }
 
     suspend fun syncDailyReports() {
         val dao = assistantDatabase.assistantDao()
-        val token = deviceAuthStore.getToken() ?: return
         val since = dao.latestReportTimestamp() ?: 0L
-        val response = apiService.getDailyReports("Bearer $token", since)
+        val response = apiService.getDailyReports(since)
         val reports = response.reports.orEmpty().mapNotNull { dto ->
             val id = dto.id?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
             val date = dto.reportDate?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
@@ -72,7 +69,7 @@ class AppContainer(context: Context) {
     }
 
     val aiAnalysisRepository: AiAnalysisRepository by lazy {
-        GeminiAiAnalysisRepository(apiService, deviceAuthStore)
+        GeminiAiAnalysisRepository(apiService)
     }
 }
 

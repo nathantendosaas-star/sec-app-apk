@@ -1,6 +1,5 @@
 package com.example.data.repository
 
-import com.example.data.local.DeviceAuthStore
 import com.example.data.remote.AssistantChatRequest
 import com.example.data.remote.SecMonitorApiService
 import com.example.domain.model.FilingItem
@@ -10,11 +9,8 @@ import com.example.domain.repository.FilingAiAnalysis
 
 class GeminiAiAnalysisRepository(
     private val api: SecMonitorApiService,
-    private val authStore: DeviceAuthStore
 ) : AiAnalysisRepository {
     override suspend fun analyzeFiling(filing: FilingItem): FilingAiAnalysis {
-        val token = authStore.getToken()
-            ?: throw IllegalStateException("Connect your personal assistant token in the AI tab first.")
         val context = buildString {
             append("Company: ${filing.companyName} (${filing.ticker}); CIK ${filing.cik}. ")
             append("Form ${filing.form}; filed ${filing.filingDate}; report date ${filing.reportDate ?: "not disclosed"}. ")
@@ -35,7 +31,6 @@ class GeminiAiAnalysisRepository(
             append("\nFootnotes: ${filing.footnotesText ?: "Not supplied by the SEC API parser."}")
         }
         val response = api.sendAssistantChat(
-            authorization = "Bearer $token",
             request = AssistantChatRequest(
                 conversationId = "filing-${filing.accessionNumber}",
                 message = "Analyze this SEC filing. Explain the transaction mechanics, reporting owners and seniority, footnotes and plan disclosures, and any material caveats. Do not infer missing values. Return structured filing-analysis fields.",

@@ -5,15 +5,9 @@ This document defines the server contract used by the Android app. The Android c
 ## Required Worker secrets
 
 - `GEMINI_API_KEY`: server-side Gemini API key.
-- `SEC_APP_DEVICE_TOKEN`: one high-entropy personal-app token. Generate it outside the app and configure it as a Cloudflare Worker secret. The user enters this token once in the app; Android encrypts it using Android Keystore. Never commit either value or embed either value in the APK.
+- No app/device token is required for the URL-only personal setup. The Worker URL is public, so the Gemini route must apply strict request-size and per-IP abuse controls. `GEMINI_API_KEY` is the only secret needed for Gemini.
 
-Every endpoint below must require:
-
-```http
-Authorization: Bearer <SEC_APP_DEVICE_TOKEN>
-```
-
-Compare tokens in constant time where possible. Return HTTP 401 for missing or invalid tokens. Add per-token rate limiting to the chat endpoint. Never log authorization headers, message content, or Gemini secrets.
+The Android app sends HTTPS requests directly to this Worker URL without an app token. This makes the AI route publicly callable by anyone who discovers the URL. Keep strict payload limits, restrict the model and upstream URL, apply edge rate limiting where available, and never log message bodies or Gemini secrets.
 
 ## 1. Gemini chat
 
@@ -67,11 +61,11 @@ Response:
   "reports": [
     {
       "id": "2026-12-30",
-      "report_date": "2026-12-30",
-      "generated_at_epoch_ms": 1798590600000,
-      "filing_count": 3,
+      "reportDate": "2026-12-30",
+      "generatedAtEpochMs": 1798590600000,
+      "filingCount": 3,
       "markdown": "Daily insider activity report...",
-      "accession_numbers": ["0000000000-26-000001"]
+      "accessionNumbers": ["0000000000-26-000001"]
     }
   ]
 }
@@ -79,21 +73,17 @@ Response:
 
 Return only reports newer than the supplied cursor. The app stores reports in its private Room database and uses the newest `generated_at_epoch_ms` as the next cursor. Keep report IDs stable so repeated syncs are idempotent.
 
-## 3. Morning report generation (Worker-side requirement)
+## 3. Morning report generation
 
-Use a Cloudflare Cron Trigger at `30 4 * * *` UTC (07:30 Africa/Kampala, UTC+3). The scheduled Worker must:
-1. Read the existing monitor configuration and fetch SEC Form 4 and Form 4/A submissions for enabled companies.
-2. Deduplicate by SEC accession number in durable Cloudflare D1 storage.
-3. Parse filing facts deterministically before asking Gemini to summarize anything. Include reporting owners, role flags/titles, transaction tables, prices, shares, acquired/disposed indicators, ownership nature, footnotes, and Rule 10b5-1 disclosures when present.
-4. If no genuinely new filings were found, do not call Gemini and do not create an empty report.
-5. If new filings exist, send only the new filing facts plus the relevant recent cluster context to Gemini, then save the report and accession links in D1.
-6. Make retries idempotent so a retry cannot create duplicate reports or duplicate filing events.
+The deployed Worker uses a Cloudflare Cron Trigger at `30 4 * * *` UTC (07:30 Africa/Kampala). It reads the existing `CONFIG` KV binding, scans enabled companies for Form 4/Form 4/A filings, extracts owners, role flags, transactions, footnotes and Rule 10b5-1 disclosures, and sends the filing data to Gemini for a company-by-company and owner-by-owner report.
 
-Use D1 for report history and accession deduplication. Keep the existing KV `CONFIG` binding for monitor configuration. The Android app does not run the 07:30 schedule; Cloudflare does.
+Report JSON is stored under date-keyed `daily-report:<YYYY-MM-DD>` keys in the existing `CONFIG` KV namespace. No D1 database, database URL, or extra storage binding is required. `GET /reports/sync?since=<epoch-milliseconds>` lists stored reports newer than the local cursor. The app stores each downloaded report in Room so it remains readable offline.
+
+The daily prompt requires all filings returned by the scan to be covered, with transaction codes accurately distinguished and source accession numbers/URLs retained. Quiet days receive a no-new-filings report. The Worker schedule, not Android WorkManager, is responsible for the 07:30 timing.
 
 ## 4. App sync behaviour
 
-- App launch: attempt report sync if a device token is configured.
+- App launch: attempt report sync when the Worker is available.
 - Assistant screen open: attempt report sync.
 - Existing WorkManager refresh: attempt report sync when network is available.
 - Keep all chats, messages, saved memory and downloaded reports in app-private Room storage.
@@ -102,4 +92,4 @@ Use D1 for report history and accession deduplication. Keep the existing KV `CON
 
 ## Current implementation boundary
 
-The Android client, local storage, device-token encryption, and Gemini filing-analysis client are implemented in this repository. The existing production SEC Worker must still implement and deploy the authenticated `/gemini/chat` and `/reports/sync` routes, the D1 report store, the 04:30 UTC cron, and the `footnotes` field in its filing JSON. Until those server changes are deployed and the two Worker secrets are configured, chat and report sync will display a service-unavailable message; local chats and memory remain usable.
+The production Worker has the Gemini proxy, filing-footnote extraction, KV-backed report storage, and the 07:30 Africa/Kampala Cron Trigger deployed. The Android feature branch contains local Room persistence and the offline prompt library. The Android Gradle build and on-device smoke test remain to be run before merging and building the APK.
